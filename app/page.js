@@ -1,65 +1,244 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState, useEffect } from "react";
+import {
+  Table,
+  Button,
+  Modal,
+  Form,
+  Input,
+  Popconfirm,
+  message,
+  Spin,
+  ConfigProvider,
+} from "antd";
+import "antd/dist/reset.css"; // ✅ Import Ant Design styles for App Router
+
+// ✅ Local mock student data
+let localStudents = [
+  { id: 1, name: "John Doe", email: "john@example.com", phone: "08123456789" },
+  { id: 2, name: "Jane Smith", email: "jane@example.com", phone: "08987654321" },
+];
+
+// ✅ Fake API simulation with random failure
+function simulateNetworkDelay(successCallback) {
+  return new Promise((resolve, reject) => {
+    setTimeout(() => {
+      if (Math.random() < 0.1) reject(new Error("Simulated network error"));
+      else resolve(successCallback());
+    }, 500);
+  });
+}
+
+async function getStudents() {
+  return simulateNetworkDelay(() => localStudents);
+}
+
+async function addStudent(data) {
+  return simulateNetworkDelay(() => {
+    const newId = localStudents.length
+      ? Math.max(...localStudents.map((s) => s.id)) + 1
+      : 1;
+    const newStudent = { id: newId, ...data };
+    localStudents.push(newStudent);
+    return newStudent;
+  });
+}
+
+async function updateStudent(id, data) {
+  return simulateNetworkDelay(() => {
+    const index = localStudents.findIndex((s) => s.id === id);
+    if (index === -1) throw new Error("Student not found");
+    localStudents[index] = { ...localStudents[index], ...data };
+    return localStudents[index];
+  });
+}
+
+async function deleteStudent(id) {
+  return simulateNetworkDelay(() => {
+    localStudents = localStudents.filter((s) => s.id !== id);
+    return { success: true };
+  });
+}
+
+export default function StudentsPage() {
+  const [students, setStudents] = useState([]);
+  const [filtered, setFiltered] = useState([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [form] = Form.useForm();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingStudent, setEditingStudent] = useState(null);
+
+  // ✅ Mount message API in browser context
+  const [messageApi, contextHolder] = message.useMessage();
+
+  useEffect(() => {
+    fetchStudents();
+  }, []);
+
+  async function fetchStudents() {
+    try {
+      setLoading(true);
+      const data = await getStudents();
+      setStudents(data);
+      setFiltered(data);
+      messageApi.success("✅ Students loaded successfully!");
+    } catch (err) {
+      console.error(err);
+      messageApi.error("❌ Failed to load students!");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    const lower = search.toLowerCase();
+    setFiltered(students.filter((s) => s.name.toLowerCase().includes(lower)));
+  }, [search, students]);
+
+  const openModal = (student = null) => {
+    setEditingStudent(student);
+    setIsModalOpen(true);
+    form.setFieldsValue(student || { name: "", email: "", phone: "" });
+  };
+
+  const handleSubmit = async () => {
+    try {
+      const values = await form.validateFields();
+      setLoading(true);
+
+      if (editingStudent) {
+        const updated = await updateStudent(editingStudent.id, values);
+        setStudents((prev) =>
+          prev.map((s) => (s.id === updated.id ? updated : s))
+        );
+        messageApi.success("✅ Student updated successfully!");
+      } else {
+        const newStudent = await addStudent(values);
+        setStudents((prev) => [...prev, newStudent]);
+        messageApi.success("🎉 Student added successfully!");
+      }
+
+      setIsModalOpen(false);
+      form.resetFields();
+    } catch (err) {
+      console.error(err);
+      messageApi.error("❌ Operation failed: " + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    try {
+      setLoading(true);
+      await deleteStudent(id);
+      setStudents((prev) => prev.filter((s) => s.id !== id));
+      messageApi.success("🗑️ Student deleted successfully!");
+    } catch (err) {
+      console.error(err);
+      messageApi.error("❌ Delete failed!");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const columns = [
+    { title: "ID", dataIndex: "id", key: "id", width: "10%" },
+    { title: "Name", dataIndex: "name", key: "name", width: "25%" },
+    { title: "Email", dataIndex: "email", key: "email", width: "30%" },
+    { title: "Phone", dataIndex: "phone", key: "phone", width: "20%" },
+    {
+      title: "Actions",
+      key: "actions",
+      render: (_, record) => (
+        <>
+          <Button
+            type="default"
+            onClick={() => openModal(record)}
+            style={{ marginRight: 8 }}
+          >
+            Edit
+          </Button>
+          <Popconfirm
+            title="Are you sure to delete this student?"
+            onConfirm={() => handleDelete(record.id)}
+            okText="Yes"
+            cancelText="No"
+          >
+            <Button danger>Delete</Button>
+          </Popconfirm>
+        </>
+      ),
+    },
+  ];
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <ConfigProvider>
+      {contextHolder}
+      <div style={{ padding: 24 }}>
+        <h1 style={{ fontSize: 22, marginBottom: 16 }}>
+          🎓 Student Management (All-in-One)
+        </h1>
+
+        <Input
+          placeholder="Search by student name..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={{ marginBottom: 16, width: 300 }}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.js file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+
+        <Button
+          type="primary"
+          onClick={() => openModal(null)}
+          style={{ marginLeft: 16 }}
+        >
+          ➕ Add Student
+        </Button>
+
+        <Spin spinning={loading}>
+          <Table
+            dataSource={filtered}
+            columns={columns}
+            rowKey="id"
+            bordered
+            pagination={{ pageSize: 5 }}
+            style={{ marginTop: 16 }}
+          />
+        </Spin>
+
+        <Modal
+          title={editingStudent ? "✏️ Edit Student" : "➕ Add Student"}
+          open={isModalOpen}
+          onCancel={() => {
+            setIsModalOpen(false);
+            form.resetFields();
+          }}
+          onOk={handleSubmit}
+          okText={editingStudent ? "Update" : "Add"}
+        >
+          <Form form={form} layout="vertical">
+            <Form.Item
+              name="name"
+              label="Name"
+              rules={[{ required: true, message: "Please input the name!" }]}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              <Input placeholder="Enter student name" />
+            </Form.Item>
+            <Form.Item
+              name="email"
+              label="Email"
+              rules={[{ required: true, message: "Please input the email!" }]}
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+              <Input placeholder="Enter student email" />
+            </Form.Item>
+            <Form.Item name="phone" label="Phone">
+              <Input placeholder="Enter phone number" />
+            </Form.Item>
+          </Form>
+        </Modal>
+      </div>
+    </ConfigProvider>
   );
 }
