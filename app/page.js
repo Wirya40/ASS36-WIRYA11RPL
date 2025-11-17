@@ -12,15 +12,15 @@ import {
   Spin,
   ConfigProvider,
 } from "antd";
-import "antd/dist/reset.css"; // ✅ Import Ant Design styles for App Router
+import "antd/dist/reset.css"; 
 
-// ✅ Local mock student data
+
 let localStudents = [
   { id: 1, name: "John Doe", email: "john@example.com", phone: "08123456789" },
   { id: 2, name: "Jane Smith", email: "jane@example.com", phone: "08987654321" },
 ];
 
-// ✅ Fake API simulation with random failure
+
 function simulateNetworkDelay(successCallback) {
   return new Promise((resolve, reject) => {
     setTimeout(() => {
@@ -70,7 +70,7 @@ export default function StudentsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
 
-  // ✅ Mount message API in browser context
+  
   const [messageApi, contextHolder] = message.useMessage();
 
   useEffect(() => {
@@ -83,10 +83,10 @@ export default function StudentsPage() {
       const data = await getStudents();
       setStudents(data);
       setFiltered(data);
-      messageApi.success("✅ Students loaded successfully!");
+      messageApi.success(" Students loaded successfully!");
     } catch (err) {
       console.error(err);
-      messageApi.error("❌ Failed to load students!");
+      messageApi.error(" Failed to load students!");
     } finally {
       setLoading(false);
     }
@@ -113,18 +113,18 @@ export default function StudentsPage() {
         setStudents((prev) =>
           prev.map((s) => (s.id === updated.id ? updated : s))
         );
-        messageApi.success("✅ Student updated successfully!");
+        messageApi.success(" Student updated successfully!");
       } else {
         const newStudent = await addStudent(values);
         setStudents((prev) => [...prev, newStudent]);
-        messageApi.success("🎉 Student added successfully!");
+        messageApi.success(" Student added successfully!");
       }
 
       setIsModalOpen(false);
       form.resetFields();
     } catch (err) {
       console.error(err);
-      messageApi.error("❌ Operation failed: " + err.message);
+      messageApi.error(" Operation failed: " + err.message);
     } finally {
       setLoading(false);
     }
@@ -135,10 +135,10 @@ export default function StudentsPage() {
       setLoading(true);
       await deleteStudent(id);
       setStudents((prev) => prev.filter((s) => s.id !== id));
-      messageApi.success("🗑️ Student deleted successfully!");
+      messageApi.success(" Student deleted successfully!");
     } catch (err) {
       console.error(err);
-      messageApi.error("❌ Delete failed!");
+      messageApi.error(" Delete failed!");
     } finally {
       setLoading(false);
     }
@@ -194,7 +194,7 @@ export default function StudentsPage() {
           onClick={() => openModal(null)}
           style={{ marginLeft: 16 }}
         >
-          ➕ Add Student
+           Add Student
         </Button>
 
         <Spin spinning={loading}>
@@ -209,7 +209,7 @@ export default function StudentsPage() {
         </Spin>
 
         <Modal
-          title={editingStudent ? "✏️ Edit Student" : "➕ Add Student"}
+          title={editingStudent ? " Edit Student" : " Add Student"}
           open={isModalOpen}
           onCancel={() => {
             setIsModalOpen(false);
